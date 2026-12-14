@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nebula Run</title>
+<meta name="claude:search" content="Nebula Run is a playable browser board game inspired by arcade scrolling space shooters, for 1 to 6 pilots taking turns on one screen with optional CPU opponents. Players bid sensor cards for turn order, move and fire across a scrolling grid of asteroids and enemy ships, manage energy and threat, buy upgrades in a shop, and fight a giant dreadnought boss. It has a dark neon pixel-art look like a retro arcade cabinet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Chakra+Petch:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07081a;--panel:#12142e;--card:#1a1d42;--line:#2c3068;--ink:#eef0ff;--dim:#a3a8d6;--cy:#3ee8ff;--mg:#ff3e9a;--yl:#ffd23e;--rd:#ff4d6d;--gn:#5ef2c0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:var(--ink);font:16px/1.5 'Chakra Petch',system-ui,sans-serif;overflow-x:clip;background:var(--bg);background-image:radial-gradient(1px 1px at 12% 18%,#fff9,transparent),radial-gradient(1px 1px at 68% 42%,#fff7,transparent),radial-gradient(1.5px 1.5px at 38% 78%,#3ee8ffaa,transparent),radial-gradient(1px 1px at 88% 12%,#fff8,transparent),radial-gradient(1px 1px at 52% 6%,#ff3e9a99,transparent);background-size:260px 260px,330px 330px,410px 410px,190px 190px,520px 520px}
+h1,h2,h3,.px{font-family:'Press Start 2P',monospace;font-weight:400;letter-spacing:0}
+button,select,input{font:inherit;color:inherit}
+.btn{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:44px;cursor:pointer;text-align:left}
+.btn:hover:not(:disabled){border-color:var(--cy)}.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--yl);outline-offset:2px}
+.btn:disabled{opacity:.4;cursor:not-allowed}.btn.on{border-color:var(--cy);background:#173a55}
+.pri{background:var(--cy);color:#07081a;border-color:var(--cy);font-weight:700;text-align:center}.pri:hover:not(:disabled){background:#8ff3ff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{max-width:1240px;margin:0 auto;padding:22px 16px 10px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
+h1{margin:0;font-size:clamp(22px,4.6vw,40px);line-height:1.05;color:var(--yl);text-shadow:3px 3px 0 var(--mg)}
+header p{margin:0;color:var(--dim)}
+#chips{display:flex;flex-wrap:wrap;gap:6px}.chip{background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-size:14px}
+</style>
+<header>
+  <div><h1>NEBULA RUN</h1><p>A turn-based scrolling shooter for 1 to 6 pilots. Most Glory wins.</p></div>
+  <div id="chips"></div>
+</header>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:8px 16px 40px;display:grid;gap:18px}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 370px;align-items:start}}
+.cab{background:#04050f;border:3px solid var(--line);border-radius:16px;padding:12px;box-shadow:0 0 50px #3ee8ff1f,inset 0 0 30px #000}
+#board{display:grid;grid-template-columns:1fr 1fr 8px 1fr 1fr 8px 1fr 1fr;gap:3px;max-width:600px;margin:0 auto}
+.cell{aspect-ratio:1;position:relative;border-radius:5px;background:color-mix(in srgb,var(--rd) calc(var(--t,0)*9%),#0c0e28);border:1px solid #191c44}
+.cell>svg{position:absolute;inset:13%;width:74%;height:74%}
+.cell.ship>svg.sh{filter:drop-shadow(0 0 4px var(--pc))}
+.cell.me{box-shadow:0 0 0 2px var(--pc) inset}
+.cell.mv,.cell.rs{cursor:pointer;outline:2px dashed var(--cy);outline-offset:-3px}.cell.rs{outline-color:var(--yl)}
+.cell.ln{cursor:crosshair;background:color-mix(in srgb,var(--mg) 22%,#0c0e28)}
+.cell.tg{outline:2px solid var(--mg);outline-offset:-3px}
+.cell.warn{background:repeating-linear-gradient(45deg,#3d0d20 0 8px,#170612 8px 16px)}
+.cell.boom{animation:boom .45s ease-out}
+@keyframes boom{0%{background:#fff}40%{background:var(--yl)}100%{}}
+.hp{position:absolute;top:3px;left:4px;right:4px;display:flex;gap:2px}.hp i{flex:1;height:3px;background:var(--gn);border-radius:2px}.hp i.x{background:#ffffff22}
+.tn{position:absolute;right:4px;bottom:1px;font-size:13px;font-weight:700;color:#ff8da0}
+.tag{position:absolute;left:3px;bottom:1px;font-size:13px;font-weight:700;color:var(--pc)}
+.wl{grid-column:1/-1;text-align:center;font-family:'Press Start 2P',monospace;font-size:12px;color:var(--rd);padding:4px 0}
+.belt{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:12px auto 0;max-width:600px;color:var(--dim);font-size:14px}
+</style>
+<main>
+<section class="cab" aria-label="Game board">
+  <div id="board"></div>
+  <div class="belt"><span id="hint">Hover any square to see what it is.</span><label><input type="checkbox" id="tv" checked> Show threat on empty squares</label></div>
+</section>
+
+<style>
+aside{display:grid;gap:14px}
+.pnl{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.pnl h2{font-size:13px;margin:0 0 10px;color:var(--cy)}
+.who{display:flex;align-items:center;gap:10px;margin-bottom:8px}.who b{font-size:20px}.who svg{width:34px;height:34px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.stat{background:var(--card);border-radius:8px;padding:6px 8px}.stat span{display:block;font-size:13px;color:var(--dim)}.stat b{font-size:20px}
+.pips{display:flex;gap:3px;flex-wrap:wrap}.pips i{width:16px;height:16px;border-radius:3px;background:var(--gn)}.pips i.x{background:#ffffff1c}
+.warn-t{color:#ff8da0;font-weight:600}
+.acts{display:grid;gap:6px;margin-top:10px}.acts .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.slots{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.slots span{font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:2px 8px}
+.mis{margin-top:8px;font-size:14px;background:#2a1640;border:1px solid #5a2e7a;border-radius:8px;padding:6px 8px}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:5px 4px;text-align:left;border-bottom:1px solid var(--line)}th{color:var(--dim);font-weight:400;font-size:13px}
+td.n{text-align:right}
+.ach{display:grid;gap:6px}.ach div{background:var(--card);border-radius:8px;padding:6px 8px;font-size:14px}.ach b{color:var(--yl)}
+#log{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:14px;color:var(--dim);max-height:220px;overflow:auto}#log li:first-child{color:var(--ink)}
+details summary{cursor:pointer;font-weight:700;min-height:32px}details p,details li{font-size:15px}
+.fg{display:grid;grid-template-columns:28px 1fr;gap:4px 8px;align-items:center;font-size:14px}.fg svg{width:28px;height:28px}
+</style>
+<aside>
+  <div class="pnl" id="pilot"></div>
+  <div class="pnl"><h2>PILOTS</h2><div id="score"></div></div>
+  <div class="pnl"><h2>ACHIEVEMENTS</h2><div class="ach" id="ach"></div></div>
+  <div class="pnl"><h2>FLIGHT LOG</h2><ul id="log"></ul></div>
+  <div class="pnl">
+    <details><summary>How to play</summary>
+      <p><b>Each round:</b> everyone secretly plays one of two Sensor cards. Highest goes first.</p>
+      <p><b>On your turn</b> pick one:</p>
+      <ul><li><b>Battle:</b> one free move and one free shot. Extra actions cost 1 energy, then 2 (max two extras).</li>
+      <li><b>Power down:</b> +2 energy and visit the shop. You can't dodge that turn.</li></ul>
+      <p><b>Threat:</b> when your turn ends, every enemy aiming at your square sets your Threat. Next turn, each space you move cuts it by 1. Whatever is left at the end of that turn comes off your energy. Shots from other pilots add Threat too.</p>
+      <p><b>Scrolling:</b> after everyone goes, the screen scrolls down one row. Ships on the bottom row get shoved up and crash into whatever is there.</p>
+      <p><b>Dying:</b> at 0 energy you explode, and every other pilot still flying gets +2 Glory. You relaunch from the bottom row next turn with full energy and keep your upgrades.</p>
+      <p><b>Glory</b> comes from tougher enemies, Relics, buying upgrades, achievements, your secret mission, and boss parts. The game ends when both Dreadnought cores are destroyed or the arena shrinks to 2 rows.</p>
+    </details>
+    <details><summary>Field guide</summary><div class="fg" id="fg"></div></details>
+  </div>
+</aside>
+</main>
+
+<style>
+#ov{position:fixed;inset:0;background:#04050fd9;display:grid;place-items:center;z-index:50;padding:16px;overflow:auto}
+#ov[hidden]{display:none}
+.box{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:22px;width:min(560px,100%);box-shadow:0 0 60px #ff3e9a33}
+.box h2{font-size:18px;line-height:1.3;color:var(--yl);margin:0 0 12px}
+.box p{color:var(--dim)}
+.prow{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;margin:6px 0}
+.prow i{width:16px;height:16px;border-radius:4px}
+.prow input{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px;min-height:44px;width:100%}
+.seg{display:flex;gap:4px;flex-wrap:wrap}.seg .btn{text-align:center;min-width:52px}
+.cards{display:flex;gap:14px;justify-content:center;margin:16px 0}
+.sc{width:130px;height:170px;border-radius:12px;border:2px solid var(--cy);background:linear-gradient(160deg,#173a55,#0c0e28);cursor:pointer;display:grid;place-items:center;font-family:'Press Start 2P',monospace;font-size:24px;color:var(--cy)}
+.sc small{display:block;font-size:10px;color:var(--dim);margin-top:8px;text-align:center}
+.sc:hover,.sc:focus-visible{background:linear-gradient(160deg,#1f5578,#0c0e28);outline:2px solid var(--yl)}
+.shop{display:grid;gap:6px;margin:10px 0}.shop .btn{display:grid;grid-template-columns:1fr auto;gap:2px 10px}.shop small{color:var(--dim);grid-column:1}
+.lbl{font-size:14px;color:var(--dim);margin:12px 0 4px}
+</style>
+<div id="ov" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const DIRS=[[-1,0],[-1,1],[0,1],[1,1],[1,0],[1,-1],[0,-1],[-1,-1]];
+const COLS=6, PCOL=['#3ee8ff','#ffd23e','#5ef2c0','#ff8a3d','#ff7ad9','#a8ff5e'];
+const PAL={W:'#ffffff',O:'#ff8a3d',R:'#ff4d6d',Y:'#ffd23e',B:'#8a7f9e',b:'#5b5370',P:'#b46bff',C:'#3ee8ff',D:'#5ef2c0',M:'#9aa3c7',G:'#ff3e9a'};
+const SPR={
+ship:["...XX...","...XX...","..XXXX..",".XXWWXX.","XXXWWXXX","XX.XX.XX","X..XX..X","...OO..."],
+drone:["..R..R..","...RR...",".RRRRRR.","RR.WW.RR","RRRRRRRR","..R..R..",".R....R.","R......R"],
+fighter:["G......G","GG.GG.GG","GGGGGGGG",".GGYYGG.","..GGGG..","...GG...","...GG...","...YY..."],
+mine:["...Y....",".Y.RR.Y.","..RRRR..","YRRWRRRY","..RRRR..",".Y.RR.Y.","....Y...","........"],
+asteroid:["..BBBB..",".BBbBBB.","BBBBBbBB","BbBBBBBB","BBBBbBBB",".BBBBBb.","..BBBB..","........"],
+turret:["..PPPP..",".P.PP.P.","PPPPPPPP","PPWPPWPP","PPPPPPPP",".PP..PP.","PP....PP","........"],
+cruiser:["OOOOOOOO","OWOOOOWO","OOOOOOOO",".OOYYOO.",".OO..OO.","..O..O..","..Y..Y..","........"],
+energy:["....CC..","...CC...","..CC....",".CCCCCC.","....CC..","...CC...","..CC....","........"],
+bell:["...DD...","..DDDD..",".DDWDDD.","DDDDDDDD",".DDDDDD.","..DDDD..","...DD...","........"],
+relic:["...YY...","...YY...","YYYYYYYY",".YYYYYY.","..YYYY..",".YY..YY.","YY....YY","........"],
+armor:["MMMMMMMM","M.MMMM.M","MMMMMMMM","MMRRRRMM","MMMMMMMM","M.MMMM.M","MMMMMMMM","..M..M.."],
+gun:["MMMMMMMM","MMRRRRMM","MMRWWRMM","MMRRRRMM",".MMMMMM.","...MM...","...MM...","...YY..."],
+wing:["M......M","MM....MM","MMM..MMM","MMMMMMMM","MMMMMMMM",".MMMMMM.","M.M..M.M","........"],
+core:["..MMMM..",".MRRRRM.","MRRWWRRM","MRWYYWRM","MRWYYWRM","MRRWWRRM",".MRRRRM.","..MMMM.."]};
+const cache={};
+function svg(n,col='#fff',cls=''){const k=n+col+cls;if(cache[k])return cache[k];let s='';SPR[n].forEach((row,y)=>[...row].forEach((ch,x)=>{if(ch!=='.')s+=`<rect x="${x}" y="${y}" width="1.03" height="1.03" fill="${ch==='X'?col:PAL[ch]}"/>`}));return cache[k]=`<svg class="${cls}" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">${s}</svg>`}
+
+const TY={
+asteroid:{n:'Asteroid',hp:2,b:1,g:0,d:'Blocks movement. No threat.'},
+mine:{n:'Space mine',hp:1,b:1,g:0,th:[[1,'adj']],d:'1 threat to touching squares.'},
+drone:{n:'Drone',hp:1,b:1,g:0,th:[[1,'adj']],en:1,d:'1 threat to touching squares.'},
+fighter:{n:'Fighter',hp:2,b:2,g:1,th:[[1,'adj'],[1,'down',3]],en:1,d:'1 threat around it, +1 straight down 3 squares.'},
+turret:{n:'Turret',hp:3,b:2,g:1,th:[[1,'near',2]],en:1,d:'1 threat to everything within 2 squares.'},
+cruiser:{n:'Cruiser',hp:4,b:3,g:2,th:[[2,'adj'],[1,'down',4]],en:1,d:'2 threat around it, +1 straight down 4 squares.'},
+energy:{n:'Energy cell',pu:1,d:'Fly over it: +1 energy.'},
+bell:{n:'Crystal',pu:1,d:'Fly over it: +2 crystals to spend in the shop.'},
+relic:{n:'Relic',pu:1,d:'Fly over it: +2 Glory.'},
+armor:{n:'Dreadnought armor',hp:3,b:1,g:1,boss:1,th:[[1,'adj']],d:'Boss part. 1 threat around it.'},
+gun:{n:'Dreadnought cannon',hp:4,b:1,g:2,boss:1,th:[[1,'adj'],[2,'down',9]],d:'Boss part. 2 threat down its whole column.'},
+wing:{n:'Dreadnought wing',hp:3,b:1,g:1,boss:1,th:[[1,'near',2]],d:'Boss part. 1 threat within 2 squares.'},
+core:{n:'Dreadnought core',hp:6,b:0,g:4,boss:1,th:[[2,'adj']],d:'Destroy both cores to win the battle.'}};
+const UPS={laser:{n:'Twin Laser',c:3,d:'Weapon: fires 2 shots per action'},rotary:{n:'Rotary Mount',c:3,d:'Fire any weapon in all 8 directions'},shield:{n:'Deflector',c:3,d:'Blocks 1 threat every turn'},engine:{n:'Afterburner',c:3,d:'Each move can go up to 2 spaces'},missile:{n:'Missile Pod',c:4,d:'Weapon: 2 damage + 1 splash around target'},reactor:{n:'Reactor',c:4,d:'+2 max energy and +2 energy now'},gamma:{n:'Gamma Ray',c:6,d:'Weapon: 1 damage to everything in a line'}};
+const WN={blaster:'Blaster',laser:'Twin Laser',missile:'Missile Pod',gamma:'Gamma Ray'};
+const ACH=[
+{n:'Sharpshooter',d:'Destroy 2+ targets in one turn',g:2,f:(p,t)=>t.kills>=2},
+{n:'Top of the screen',d:'End a turn in the top row',g:2,f:(p,t)=>p.pos.r===0},
+{n:'Daredevil',d:'End a turn facing 3+ threat',g:2,f:(p,t)=>t.newThreat>=3},
+{n:'Scavenger',d:'Collect 2 power-ups in one turn',g:2,f:(p,t)=>t.pickups>=2},
+{n:'Capital kill',d:'Destroy a Cruiser',g:3,f:(p,t)=>t.cruiser},
+{n:'Big spender',d:'Buy 2 upgrades in one visit',g:2,f:(p,t)=>t.bought>=2},
+{n:'Full throttle',d:'Overcharge twice in one turn',g:2,f:(p,t)=>t.oc>=2},
+{n:'Clean getaway',d:'Start with 3+ threat, dodge it all',g:2,f:(p,t)=>t.startThreat>=3&&t.left===0},
+{n:'Rock crusher',d:'Destroy 2 asteroids in one turn',g:2,f:(p,t)=>t.ast>=2},
+{n:'Dogfighter',d:'Hit another pilot',g:2,f:(p,t)=>t.hitShip},
+{n:'Boss bruiser',d:'Damage a Dreadnought part',g:2,f:(p,t)=>t.bossHit},
+{n:'Treasure hunter',d:'Pick up a Relic',g:2,f:(p,t)=>t.relic}];
+const MIS=[
+{n:'Exterminator',d:'Destroy 4 enemy ships',g:5,f:p=>p.st.enemies>=4},
+{n:'Collector',d:'Collect 5 power-ups',g:5,f:p=>p.st.pickups>=5},
+{n:'Fully loaded',d:'Fill all 4 upgrade slots',g:5,f:p=>p.ups.length>=4},
+{n:'Giant slayer',d:'Destroy 2 Dreadnought parts',g:6,f:p=>p.st.boss>=2},
+{n:'Rock breaker',d:'Destroy 4 asteroids',g:4,f:p=>p.st.asteroids>=4},
+{n:'Point pilot',d:'End 2 turns in the top row',g:4,f:p=>p.st.top>=2},
+{n:'Rival',d:'Hit other pilots 3 times',g:4,f:p=>p.st.hits>=3,multi:1},
+{n:'Survivor',d:'Never get destroyed',g:6,f:p=>p.st.deaths===0}];
+
+const WEIGHTS={1:{_:62,asteroid:14,drone:10,mine:6,energy:3,bell:5},2:{_:55,asteroid:10,drone:8,mine:5,fighter:10,turret:4,energy:3,bell:3,relic:2},3:{_:50,asteroid:8,fighter:12,turret:7,cruiser:8,mine:4,energy:4,bell:4,relic:3}};
+function pick(w){let t=Object.values(w).reduce((a,b)=>a+b),x=Math.random()*t;for(const[k,v] of Object.entries(w)){if((x-=v)<0)return k}return '_'}
+const mk=t=>t==='_'||!t?null:(TY[t].pu?{t}:{t,hp:TY[t].hp});
+function genRow(s){const r=Array.from({length:COLS},()=>mk(pick(WEIGHTS[s])));r.stage=s;return r}
+function fixed(list,s){const r=list.map(mk);r.stage=s;return r}
+
+const SETUP={len:'short',p:[{name:'Ace',cpu:false},{name:'Vega',cpu:true},{name:'Orion',cpu:true},{name:'Lyra',cpu:true},{name:'Nova',cpu:true},{name:'Rigel',cpu:true}],n:3};
+let G;
+
+function build(cfg){
+  const n=cfg.n, per=cfg.len==='short'?3:5;
+  const deck=[];for(const s of [1,2,3])for(let i=0;i<per;i++)deck.push(genRow(s));
+  const w=fixed(Array(6).fill('_'),4);w.warn=1;deck.push(w);
+  deck.push(fixed(['gun','armor','armor','armor','armor','gun'],4));
+  deck.push(fixed(['wing','armor','core','core','armor','wing'],4));
+  const board=[];for(let i=0;i<5;i++)board.push(genRow(1));for(let i=0;i<3;i++)board.push(fixed(Array(6).fill('_'),1));
+  const sensors=shuf(Array.from({length:40},(_,i)=>(i+1)*10));
+  const mis=shuf(MIS.filter(m=>n>1||!m.multi));
+  const start={1:[2],2:[1,4],3:[0,2,5],4:[0,2,3,5],5:[0,1,3,4,5],6:[0,1,2,3,4,5]}[n];
+  const players=cfg.p.slice(0,n).map((q,i)=>({id:i,name:q.name.trim()||'Pilot '+(i+1),cpu:q.cpu,color:PCOL[i],energy:5,max:5,threat:0,bell:0,glory:0,ups:[],pos:{r:7,c:start[i]},hand:[sensors.pop(),sensors.pop()],mission:mis[i],st:{enemies:0,pickups:0,boss:0,asteroids:0,top:0,hits:0,deaths:0},bid:0}));
+  const achDeck=shuf(ACH.filter(a=>n>1||a.n!=='Dogfighter').slice());
+  G={players,board,deck,sensors,round:0,order:[],ti:0,mode:'idle',sub:null,w:null,ts:{},ach:achDeck.splice(0,4),achDeck,log:[],busy:true,booms:new Set(),bossIn:false,over:false,humans:players.filter(p=>!p.cpu).length};
+}
+function log(s){G.log.unshift(s);G.log.length=Math.min(G.log.length,60)}
+const cur=()=>G.order[G.ti];
+const inB=(r,c)=>r>=0&&r<G.board.length&&c>=0&&c<COLS;
+const shipAt=(r,c)=>G.players.find(p=>p.pos&&p.pos.r===r&&p.pos.c===c);
+const solid=(r,c)=>{const x=G.board[r][c];return x&&x.hp!=null};
+const blocked=(r,c)=>solid(r,c)||!!shipAt(r,c);
+const shield=p=>p.ups.includes('shield')?1:0;
+const weps=p=>['blaster',...['laser','missile','gamma'].filter(w=>p.ups.includes(w))];
+const dirsFor=p=>p.ups.includes('rotary')?DIRS:[[-1,0]];
+function threatAt(r,c){let s=0;G.board.forEach((row,er)=>row.forEach((x,ec)=>{if(!x||!TY[x.t].th)return;const d=Math.max(Math.abs(er-r),Math.abs(ec-c));for(const[v,k,rg] of TY[x.t].th){if(k==='adj'&&d===1)s+=v;else if(k==='near'&&d>=1&&d<=rg)s+=v;else if(k==='down'&&ec===c&&r>er&&r-er<=rg)s+=v}}));return s}
+function moveTargets(p){const out=[],L=p.ups.includes('engine')?2:1;for(const[dr,dc] of DIRS)for(let k=1;k<=L;k++){const r=p.pos.r+dr*k,c=p.pos.c+dc*k;if(!inB(r,c)||blocked(r,c))break;out.push({r,c,k,dr,dc})}return out}
+function respawnCells(){const r=G.board.length-1,o=[];for(let c=0;c<COLS;c++)if(!blocked(r,c))o.push({r,c});return o}
+function extraCost(p){if(G.ts.oc>=2)return null;const c=G.ts.oc?2:1;return p.energy>c?c:null}
+function canAct(p,k){return (k==='move'?!G.ts.fm:!G.ts.fs)||extraCost(p)!=null}
+function useAction(p,k){if(k==='move'&&!G.ts.fm)G.ts.fm=1;else if(k==='shot'&&!G.ts.fs)G.ts.fs=1;else{const c=extraCost(p);p.energy-=c;G.ts.oc++;log(`${p.name} overcharges (-${c} energy).`)}}
+function lbl(p,k){if(k==='move'?!G.ts.fm:!G.ts.fs)return 'free';const c=extraCost(p);return c==null?'no energy':`${c} energy`}
+
+function collect(p,r,c){const x=G.board[r][c];if(!x||!TY[x.t].pu)return;G.board[r][c]=null;p.st.pickups++;if(G.ts)G.ts.pickups=(G.ts.pickups||0)+1;
+  if(x.t==='energy'){p.energy=Math.min(p.max,p.energy+1);log(`${p.name} grabs an energy cell.`)}
+  if(x.t==='bell'){p.bell+=2;log(`${p.name} scoops up 2 crystals.`)}
+  if(x.t==='relic'){p.glory+=2;if(G.ts)G.ts.relic=1;log(`${p.name} recovers a Relic (+2 Glory).`)}}
+function doMove(p,m){for(let i=1;i<=m.k;i++)collect(p,p.pos.r+m.dr*i,p.pos.c+m.dc*i);p.pos={r:m.r,c:m.c};p.threat=Math.max(0,p.threat-m.k);G.ts.moved=1}
+function plan(p,w,[dr,dc],from=p.pos){
+  const hits=[],sim=new Map(),line=[];
+  const hpOf=(r,c)=>{const k=r+','+c;if(sim.has(k))return sim.get(k);const s=shipAt(r,c);if(s&&s!==p)return 99;const x=G.board[r][c];return x&&x.hp!=null?x.hp:0};
+  const add=(r,c,d)=>{hits.push({r,c,d});sim.set(r+','+c,hpOf(r,c)-d)};
+  const range=w==='gamma'?99:5;
+  for(let k=1;k<=range;k++){const r=from.r+dr*k,c=from.c+dc*k;if(!inB(r,c))break;line.push([r,c])}
+  if(w==='gamma'){for(const[r,c] of line)if(hpOf(r,c)>0)add(r,c,1)}
+  else{const n=w==='laser'?2:1;for(let s=0;s<n;s++){const t=line.find(([r,c])=>hpOf(r,c)>0);if(!t)break;add(t[0],t[1],w==='missile'?2:1)}
+    if(w==='missile'&&hits.length){const{r,c}=hits[0];for(const[a,b] of DIRS){const rr=r+a,cc=c+b;if(inB(rr,cc)&&!(rr===from.r&&cc===from.c)&&hpOf(rr,cc)>0)add(rr,cc,1)}}}
+  return{hits,line}}
+function destroy(p,why){p.pos=null;p.energy=0;p.threat=0;p.st.deaths++;const alive=G.players.filter(q=>q!==p&&q.pos);alive.forEach(q=>q.glory+=2);log(`${p.name} explodes${why?' ('+why+')':''}!${alive.length?' Pilots still flying get +2 Glory.':''}`)}
+function fire(p,w,d){const{hits}=plan(p,w,d);if(!hits.length){log(`${p.name} fires the ${WN[w]} into empty space.`);return}
+  const msgs=[];
+  for(const h of hits){G.booms.add(h.r+','+h.c);const s=shipAt(h.r,h.c);
+    if(s){s.threat+=h.d;p.st.hits++;G.ts.hitShip=1;msgs.push(`hits ${s.name} (+${h.d} threat)`);continue}
+    const x=G.board[h.r][h.c];if(!x)continue;const T=TY[x.t];x.hp-=h.d;if(T.boss)G.ts.bossHit=1;
+    if(x.hp<=0){G.board[h.r][h.c]=null;p.bell+=T.b;p.glory+=T.g;G.ts.kills=(G.ts.kills||0)+1;if(T.en)p.st.enemies++;if(T.boss)p.st.boss++;if(x.t==='asteroid'){p.st.asteroids++;G.ts.ast=(G.ts.ast||0)+1}if(x.t==='cruiser')G.ts.cruiser=1;
+      msgs.push(`destroys ${an(T.n)}${T.b||T.g?` (+${T.b} crystals${T.g?`, +${T.g} Glory`:''})`:''}`)}
+    else msgs.push(`hits ${an(T.n)}`)}
+  log(`${p.name} fires the ${WN[w]} and ${[...new Set(msgs)].join(', ')}.`)}
+const an=w=>(/^[aeiou]/i.test(w)?'an ':'a ')+w;
+const coresLeft=()=>G.board.some(r=>r.some(x=>x&&x.t==='core'));
+
+/* ---------- rendering ---------- */
+function render(){renderChips();renderBoard();renderPilot();renderScore();renderAch();$('#log').innerHTML=G.log.slice(0,30).map(s=>`<li>${esc(s)}</li>`).join('')}
+function renderChips(){const bi=G.deck.findIndex(r=>r.some(x=>x&&x.t==='gun'));const top=G.board[0]?.stage||1;
+  $('#chips').innerHTML=[`Round ${G.round||'-'}`,top>3?'Boss fight':`Sector ${top} of 3`,G.bossIn?`${G.board.length} rows left`:bi>=0?`Boss in ${bi+1} scrolls`:'Boss entering'].map(s=>`<span class="chip">${s}</span>`).join('')}
+function renderBoard(){
+  const p=G.over?null:cur(),tv=$('#tv').checked;let mv=[],lane=new Map(),tg=new Set(),rs=[];
+  const human=p&&!p.cpu&&!G.busy;
+  if(human&&G.mode==='respawn')rs=respawnCells();
+  if(human&&G.mode==='battle'&&p.pos){if(G.sub==='move')mv=moveTargets(p);
+    if(G.sub==='shoot')for(const d of dirsFor(p)){const{hits,line}=plan(p,G.w,d);line.forEach(([r,c])=>lane.set(r+','+c,d));hits.forEach(h=>tg.add(h.r+','+h.c))}}
+  let h='';
+  G.board.forEach((row,r)=>{row.forEach((x,c)=>{
+    const k=r+','+c,s=shipAt(r,c),cls=['cell'];let inner='',st='',title='Empty space';
+    if(row.warn)cls.push('warn');
+    if(x){const T=TY[x.t];inner+=svg(x.t);title=`${T.n}${x.hp!=null?` (${x.hp}/${T.hp} hull)`:''}: ${T.d}`;if(x.hp!=null&&T.hp>1)inner+=`<div class="hp">${Array.from({length:T.hp},(_,i)=>`<i class="${i<x.hp?'':'x'}"></i>`).join('')}</div>`}
+    if(s){cls.push('ship');if(p&&s===p)cls.push('me');st+=`--pc:${s.color};`;inner+=svg('ship',s.color,'sh')+`<span class="tag">${esc(s.name[0])}</span>`;title=`${s.name}: ${s.energy} energy, ${s.threat} threat`}
+    if(tv&&!x&&!s&&!row.warn){const t=threatAt(r,c);if(t){st+=`--t:${t};`;inner+=`<span class="tn">${t}</span>`;title+=`. ${t} threat here`}}
+    if(mv.some(m=>m.r===r&&m.c===c))cls.push('mv');
+    if(rs.some(m=>m.r===r&&m.c===c))cls.push('rs');
+    if(lane.has(k))cls.push('ln');if(tg.has(k))cls.push('tg');
+    if(G.booms.has(k))cls.push('boom');
+    h+=`<div class="${cls.join(' ')}" data-r="${r}" data-c="${c}" style="${st}" title="${esc(title)}">${inner}</div>`;
+    if(c===1||c===3)h+='<div></div>'});
+  });
+  $('#board').innerHTML=h;G.booms.clear();
+  $('#hint').textContent=!human?(p&&p.cpu&&!G.over?`${p.name} is thinking...`:'Hover any square to see what it is.'):G.mode==='respawn'?'Pick a yellow square on the bottom row to launch.':G.sub==='move'?'Click a dashed square to fly there.':G.sub==='shoot'?'Click any square in a pink lane to fire that way.':'Hover any square to see what it is.'}
+function pips(n,max){return `<div class="pips">${Array.from({length:max},(_,i)=>`<i class="${i<n?'':'x'}"></i>`).join('')}</div>`}
+function renderPilot(){
+  const el=$('#pilot');if(!G.order.length||G.over||!cur()){el.innerHTML='<h2>COCKPIT</h2><p>Waiting for launch.</p>';return}
+  const p=cur(),sh=shield(p),left=Math.max(0,p.threat-sh),showMis=!p.cpu;
+  let a='';
+  if(p.cpu)a=`<p>${esc(p.name)} is flying this turn.</p>`;
+  else if(G.busy)a='';
+  else if(G.mode==='respawn')a=`<p>Your ship was destroyed. Pick a launch square on the bottom row (yellow). You come back with full energy.</p>`;
+  else if(G.mode==='choose')a=`<div class="acts two"><button class="btn pri" data-a="battle">Battle</button><button class="btn" data-a="power">Power down</button></div><p style="font-size:14px;color:var(--dim);margin:8px 0 0">Battle: 1 free move + 1 free shot. Power down: +2 energy and the shop, but you take your threat in full.</p>`;
+  else if(G.mode==='battle')a=`<div class="acts"><button class="btn ${G.sub==='move'?'on':''}" data-a="move" ${canAct(p,'move')?'':'disabled'}>Move · ${lbl(p,'move')}</button>${weps(p).map(w=>`<button class="btn ${G.sub==='shoot'&&G.w===w?'on':''}" data-a="fire" data-w="${w}" ${canAct(p,'shot')?'':'disabled'}>Fire ${WN[w]} · ${lbl(p,'shot')}</button>`).join('')}<button class="btn pri" data-a="end">End turn</button></div>`;
+  el.innerHTML=`<h2>COCKPIT</h2><div class="who">${svg('ship',p.color)}<b style="color:${p.color}">${esc(p.name)}</b></div>
+  <div class="lbl" style="margin-top:0">Energy ${p.energy}/${p.max}</div>${pips(p.energy,p.max)}
+  <div class="stats"><div class="stat"><span>Threat</span><b>${p.threat}</b></div><div class="stat"><span>Crystals</span><b>${p.bell}</b></div><div class="stat"><span>Glory</span><b>${p.glory}</b></div></div>
+  ${p.pos&&p.threat?`<div class="${left>=p.energy?'warn-t':''}" style="font-size:15px">If you end your turn now you lose ${left} energy${sh?' (Deflector blocks 1)':''}${left>=p.energy?', which destroys you. Move to shake it off!':'. Each space you move cuts it by 1.'}</div>`:''}
+  <div class="slots">${p.ups.length?p.ups.map(u=>`<span>${UPS[u].n}</span>`).join(''):'<span>No upgrades yet</span>'}<span>${4-p.ups.length} slots free</span></div>
+  ${showMis?`<div class="mis"><b>Secret mission:</b> ${p.mission.n}: ${p.mission.d} (+${p.mission.g}) ${p.mission.f(p)?'✓ on track':''}</div>`:''}
+  ${a}`;
+  el.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>act(b.dataset.a,b.dataset.w))}
+function renderScore(){$('#score').innerHTML=`<table><thead><tr><th>Pilot</th><th class="n">Glory</th><th class="n">Energy</th><th class="n">Bid</th></tr></thead><tbody>${G.players.map(p=>`<tr${cur()===p&&!G.over?' style="background:#ffffff0d"':''}><td><span style="color:${p.color}">■</span> ${esc(p.name)}${p.cpu?' <small style="color:var(--dim)">CPU</small>':''}${p.pos?'':' <small style="color:var(--rd)">down</small>'}</td><td class="n">${p.glory}</td><td class="n">${p.energy}/${p.max}</td><td class="n">${p.bid||'-'}</td></tr>`).join('')}</tbody></table>`}
+function renderAch(){$('#ach').innerHTML=G.ach.length?G.ach.map(a=>`<div><b>+${a.g}</b> ${a.n}: ${a.d}</div>`).join(''):'<div>All claimed!</div>'}
+
+/* ---------- overlays ---------- */
+function ov(html){const o=$('#ov');o.innerHTML=`<div class="box">${html}</div>`;o.hidden=false;return o}
+function closeOv(){$('#ov').hidden=true}
+function setupScreen(){
+  const s=SETUP;
+  const o=ov(`<h2>NEW GAME</h2><p>Hot-seat: everyone shares this screen. Mix human and CPU pilots.</p>
+  <div class="lbl">Pilots</div><div class="seg">${[1,2,3,4,5,6].map(n=>`<button class="btn ${s.n===n?'on':''}" data-n="${n}">${n}</button>`).join('')}</div>
+  ${s.p.slice(0,s.n).map((q,i)=>`<div class="prow"><i style="background:${PCOL[i]}"></i><input data-i="${i}" value="${esc(q.name)}" maxlength="12" aria-label="Pilot ${i+1} name"><div class="seg"><button class="btn ${q.cpu?'':'on'}" data-h="${i}">Human</button><button class="btn ${q.cpu?'on':''}" data-cpu="${i}">CPU</button></div></div>`).join('')}
+  <div class="lbl">Length</div><div class="seg"><button class="btn ${s.len==='short'?'on':''}" data-l="short">Quick (about 20 rounds)</button><button class="btn ${s.len==='std'?'on':''}" data-l="std">Standard (about 26)</button></div>
+  <div style="margin-top:18px"><button class="btn pri" id="go" style="width:100%">Launch</button></div>`);
+  o.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{s.n=+b.dataset.n;setupScreen()});
+  o.querySelectorAll('[data-i]').forEach(i=>i.oninput=()=>s.p[i.dataset.i].name=i.value);
+  o.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{s.p[b.dataset.h].cpu=false;setupScreen()});
+  o.querySelectorAll('[data-cpu]').forEach(b=>b.onclick=()=>{s.p[b.dataset.cpu].cpu=true;setupScreen()});
+  o.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{s.len=b.dataset.l;setupScreen()});
+  $('#go').onclick=()=>{closeOv();build(SETUP);log('All pilots launched. Good hunting.');startRound()}}
+function passScreen(p,what){return new Promise(res=>{const o=ov(`<h2 style="color:${p.color}">${esc(p.name)}</h2><p>Pass the screen to ${esc(p.name)} for ${what}. Everyone else, look away.</p><button class="btn pri" style="width:100%">I'm ${esc(p.name)}, go</button>`);o.querySelector('button').onclick=()=>{closeOv();res()}})}
+async function humanBid(p){if(G.humans>1)await passScreen(p,'their secret bid');
+  return new Promise(res=>{const o=ov(`<h2 style="color:${p.color}">${esc(p.name)}: SENSOR BID</h2><p>Play one card. Highest bid flies first this round. You draw a replacement after.</p><div class="cards">${p.hand.map(v=>`<button class="sc" data-v="${v}">${v}<small>SENSOR</small></button>`).join('')}</div>`);
+  o.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{closeOv();res(+b.dataset.v)})})}
+function shopScreen(p){return new Promise(res=>{const draw=()=>{const o=ov(`<h2>SHOP</h2><p>${p.bell} crystals · ${4-p.ups.length} of 4 slots free · each upgrade is worth +1 Glory</p>
+  <div class="shop">${Object.entries(UPS).map(([id,u])=>{const own=p.ups.includes(id),ok=!own&&p.bell>=u.c&&p.ups.length<4;return `<button class="btn" data-u="${id}" ${ok?'':'disabled'}><b>${u.n}</b><b>${own?'Owned':u.c+' crystals'}</b><small>${u.d}</small></button>`}).join('')}</div>
+  <button class="btn pri" id="done" style="width:100%">Done, end turn</button>`);
+  o.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{buy(p,b.dataset.u);render();draw()});$('#done').onclick=()=>{closeOv();res()}};draw()})}
+function buy(p,id){const u=UPS[id];p.bell-=u.c;p.ups.push(id);p.glory+=1;G.ts.bought=(G.ts.bought||0)+1;if(id==='reactor'){p.max+=2;p.energy+=2}log(`${p.name} installs ${an(u.n)} (+1 Glory).`)}
+
+/* ---------- flow ---------- */
+function drawSensor(){if(!G.sensors.length)G.sensors=shuf(Array.from({length:40},(_,i)=>(i+1)*10).filter(v=>!G.players.some(p=>p.hand.includes(v))));return G.sensors.pop()}
+async function startRound(){
+  G.round++;G.busy=true;G.order=[];render();
+  for(const p of G.players){const v=p.cpu?(Math.random()<.5?Math.max(...p.hand):Math.min(...p.hand)):await humanBid(p);p.bid=v;p.hand.splice(p.hand.indexOf(v),1);p.hand.push(drawSensor())}
+  G.order=[...G.players].sort((a,b)=>b.bid-a.bid||a.glory-b.glory);
+  log(`Round ${G.round} order: ${G.order.map(p=>`${p.name} (${p.bid})`).join(', ')}.`);
+  G.ti=0;beginTurn()}
+async function beginTurn(){
+  const p=cur();G.ts={fm:0,fs:0,oc:0,kills:0,pickups:0,ast:0,startThreat:p.threat,bought:0};G.sub=null;G.w=null;G.busy=true;render();
+  if(!p.cpu&&G.humans>1)await passScreen(p,'their turn');
+  G.mode=p.pos?'choose':'respawn';
+  if(!p.pos&&!respawnCells().length){log(`${p.name} has no room to launch and waits.`);return endTurn()}
+  G.busy=!!p.cpu;render();if(p.cpu)cpuTurn(p)}
+function respawn(p,cell){p.pos={r:cell.r,c:cell.c};p.energy=p.max;p.threat=0;G.ts.startThreat=0;log(`${p.name} relaunches with full energy.`);G.mode='choose'}
+async function act(a,w){const p=cur();if(G.busy||p.cpu)return;
+  if(a==='battle'){G.mode='battle';render()}
+  else if(a==='power'){p.energy=Math.min(p.max,p.energy+2);log(`${p.name} powers down (+2 energy).`);G.mode='shop';G.busy=true;render();await shopScreen(p);G.busy=false;endTurn()}
+  else if(a==='move'){G.sub=G.sub==='move'?null:'move';render()}
+  else if(a==='fire'){if(G.sub==='shoot'&&G.w===w){G.sub=null}else{G.sub='shoot';G.w=w}render()}
+  else if(a==='end')endTurn()}
+$('#board').onclick=e=>{const el=e.target.closest('.cell');if(!el||!G||G.busy||G.over)return;const p=cur();if(!p||p.cpu)return;const r=+el.dataset.r,c=+el.dataset.c;
+  if(G.mode==='respawn'){const s=respawnCells().find(x=>x.r===r&&x.c===c);if(s){respawn(p,s);collect(p,r,c);render()}return}
+  if(G.mode!=='battle')return;
+  if(G.sub==='move'){const m=moveTargets(p).find(x=>x.r===r&&x.c===c);if(m){useAction(p,'move');doMove(p,m);G.sub=null;render()}return}
+  if(G.sub==='shoot'){for(const d of dirsFor(p)){if(plan(p,G.w,d).line.some(([a,b])=>a===r&&b===c)){useAction(p,'shot');fire(p,G.w,d);G.sub=null;render();if(G.bossIn&&!coresLeft())endTurn();return}}}};
+$('#tv').onchange=()=>G&&renderBoard();
+
+function endTurn(){
+  const p=cur();G.busy=true;
+  if(p.pos){const t=G.ts,sh=shield(p),dmg=Math.max(0,p.threat-sh);t.left=p.threat;
+    if(dmg){p.energy-=dmg;log(`${p.name} takes ${dmg} damage from threat.`)}
+    if(p.energy<=0)destroy(p,'threat');
+    else{p.threat=threatAt(p.pos.r,p.pos.c);t.newThreat=p.threat;if(p.pos.r===0)p.st.top++;
+      for(const a of [...G.ach])if(a.f(p,t)){p.glory+=a.g;log(`${p.name} earns "${a.n}" (+${a.g} Glory).`);G.ach.splice(G.ach.indexOf(a),1);if(G.achDeck.length)G.ach.push(G.achDeck.shift())}}}
+  if(G.bossIn&&!coresLeft())return gameOver('Both Dreadnought cores are destroyed!');
+  G.ti++;if(G.ti<G.order.length){render();setTimeout(beginTurn,250)}else endRound()}
+function endRound(){scroll();render();if(G.board.length<=2)return gameOver('The arena collapsed around the Dreadnought.');setTimeout(startRound,500)}
+function scroll(){
+  G.board.pop();let shift=0;
+  if(G.deck.length){const row=G.deck.shift();G.board.unshift(row);shift=1;if(row.some(x=>x&&x.t==='core'))G.bossIn=true;if(row.warn)log('WARNING: something huge is on the scanners.');else if(row.some(x=>x&&x.t==='gun'))log('The Dreadnought arrives!')}
+  else log('The screen stops scrolling. The arena shrinks.');
+  const R=G.board.length,pushed=[];
+  for(const p of G.players){if(!p.pos)continue;let r=p.pos.r+shift;if(r>R-1){r=R-1;pushed.push(p)}p.pos={r,c:p.pos.c}}
+  for(const p of pushed){let{r,c}=p.pos;
+    if(G.players.some(q=>q!==p&&q.pos&&q.pos.r===r&&q.pos.c===c)){const free=[...Array(COLS).keys()].filter(cc=>!shipAt(r,cc)).sort((a,b)=>Math.abs(a-c)-Math.abs(b-c));if(free.length)p.pos.c=c=free[0];else if(r>0&&!blocked(r-1,c))p.pos.r=r=r-1}
+    const x=G.board[r][c];if(!x)continue;
+    if(TY[x.t].pu){collect(p,r,c);continue}
+    p.energy-=1;x.hp-=1;if(x.hp<=0)G.board[r][c]=null;G.booms.add(r+','+c);log(`${p.name} is shoved into ${an(TY[x.t].n)} (-1 energy).`);if(p.energy<=0)destroy(p,'collision')}}
+function gameOver(why){G.over=true;G.busy=true;
+  const rows=G.players.map(p=>{const m=p.mission.f(p);return{p,m,t:p.glory+(m?p.mission.g:0)}}).sort((a,b)=>b.t-a.t);
+  log(why);render();
+  const o=ov(`<h2>${esc(why)}</h2><p><b style="color:${rows[0].p.color}">${esc(rows[0].p.name)}</b> wins with ${rows[0].t} Glory.</p>
+  <table><thead><tr><th>Pilot</th><th>Mission</th><th class="n">Glory</th></tr></thead><tbody>${rows.map(x=>`<tr><td style="color:${x.p.color}">${esc(x.p.name)}</td><td>${x.p.mission.n} ${x.m?`✓ +${x.p.mission.g}`:'✗'}</td><td class="n"><b>${x.t}</b></td></tr>`).join('')}</tbody></table>
+  <div style="margin-top:16px"><button class="btn pri" style="width:100%">New game</button></div>`);
+  o.querySelector('button').onclick=setupScreen}
+
+/* ---------- CPU ---------- */
+function evalHits(hits){let v=0;const hp=new Map();for(const h of hits){if(shipAt(h.r,h.c)){v+=1.2*h.d;continue}const x=G.board[h.r][h.c];if(!x)continue;const k=h.r+','+h.c,c0=hp.has(k)?hp.get(k):x.hp,n=c0-h.d;hp.set(k,n);const T=TY[x.t];v+=(c0>0&&n<=0)?T.g*3+T.b*1.2+1:.4*h.d}return v}
+function bestShot(p,from=p.pos){let best=null;for(const w of weps(p))for(const d of dirsFor(p)){const v=evalHits(plan(p,w,d,from).hits);if(!best||v>best.v)best={w,d,v}}return best}
+function bestMove(p,dodge){const sh=shield(p),c=[...(dodge?[]:[{r:p.pos.r,c:p.pos.c,k:0}]),...moveTargets(p)];let best=null;
+  for(const m of c){let pick=0;for(let i=1;i<=m.k;i++){const x=G.board[p.pos.r+m.dr*i][p.pos.c+m.dc*i];if(x&&TY[x.t].pu)pick+=x.t==='relic'?4:2}
+    const now=Math.max(0,p.threat-m.k-sh),fut=threatAt(m.r,m.c),sv=(bestShot(p,{r:m.r,c:m.c})||{v:0}).v;
+    const s=sv+pick-now*(now>=p.energy?50:2)-fut*.8+(m.r<p.pos.r?.2:0)+Math.random()*.1;if(!best||s>best.s)best={...m,s}}return best}
+async function cpuTurn(p){G.busy=true;await sleep(550);
+  if(!p.pos){const cells=respawnCells().sort((a,b)=>threatAt(a.r,a.c)-threatAt(b.r,b.c));respawn(p,cells[0]);collect(p,cells[0].r,cells[0].c);render();await sleep(450)}
+  const sh=shield(p),afford=Object.entries(UPS).some(([id,u])=>!p.ups.includes(id)&&p.bell>=u.c&&p.ups.length<4);
+  if(p.threat<=sh&&((p.energy<=3&&p.energy<p.max)||(afford&&Math.random()<.6))){
+    p.energy=Math.min(p.max,p.energy+2);log(`${p.name} powers down (+2 energy).`);
+    for(const id of ['laser','rotary','missile','gamma','shield','reactor','engine'])if(!p.ups.includes(id)&&p.bell>=UPS[id].c&&p.ups.length<4)buy(p,id);
+    render();await sleep(500);return endTurn()}
+  G.mode='battle';
+  const m=bestMove(p);if(m&&m.k){useAction(p,'move');doMove(p,m);render();await sleep(450)}
+  let s=bestShot(p);if(s&&s.v>.3){useAction(p,'shot');fire(p,s.w,s.d);render();await sleep(450);if(G.bossIn&&!coresLeft())return endTurn()}
+  if(p.threat-sh>=p.energy){const c=extraCost(p);if(c!=null){const m2=bestMove(p,true);if(m2&&p.energy-c>Math.max(0,p.threat-m2.k-sh)){useAction(p,'move');doMove(p,m2);render();await sleep(400)}}}
+  s=bestShot(p);if(s&&s.v>=3&&extraCost(p)===1&&p.energy>=4&&p.energy-1>Math.max(0,p.threat-sh)){useAction(p,'shot');fire(p,s.w,s.d);render();await sleep(400)}
+  endTurn()}
+
+/* ---------- boot ---------- */
+$('#fg').innerHTML=['drone','fighter','turret','cruiser','mine','asteroid','energy','bell','relic','gun','core'].map(t=>`${svg(t)}<span><b>${TY[t].n}</b>${TY[t].hp?` · ${TY[t].hp} hull`:''} · ${TY[t].d}${TY[t].g?` Worth ${TY[t].g} Glory.`:''}</span>`).join('');
+build(SETUP);render();setupScreen();
+}
+</script>
+</body>
+</html>
