@@ -4,7 +4,9 @@ A turn-based scrolling space shooter board game for 1 to 6 pilots, playable in t
 
 ## Play
 
-Open `index.html` in any modern browser. No build step or server needed.
+**Play it live: https://jadkinsgr.github.io/nebula-run/**
+
+Or open `index.html` in any modern browser. No build step or server needed.
 
 ## Rules in short
 
